@@ -1,173 +1,134 @@
-# Comparative Time Series Forecasting of Temperature in the Davao Region, Philippines
+# Do Multivariate Models Forecast Davao City Temperature Better? A Univariate, Multivariate and Deep Learning Comparison
 
-A comparative time series analysis of monthly mean surface air temperature in Davao City, Philippines, using statistical forecasting, multivariate time series models, climate indices, and deep learning.
+This project compares **SARIMA, SARIMAX, VAR, VECM and LSTM** models for monthly mean temperature in Davao City, Philippines. It uses NASA POWER weather data and NOAA climate indices from 1984 to 2026, checks every model for overfitting and underfitting, and ends with a 12-month forecast.
 
-## Project Overview
+The full analysis, with all outputs and figures, is in [`Davao_Time_Series_TM2.ipynb`](Davao_Time_Series_TM2.ipynb).
 
-This project examines historical temperature patterns and forecasts future monthly mean surface air temperature using meteorological variables and large-scale climate indices. It compares univariate statistical forecasting, multivariate time series analysis, and deep learning to evaluate their forecasting performance and investigate the predictive relationships between climate variables and temperature.
+**Short answer: not consistently.** The multivariate VECM was better from 2006 to 2018. The univariate SARIMA has been better since 2018, including on the 2022–2026 test window.
 
-The analysis uses historical climate data from NASA POWER and climate indices from NOAA, covering January 1981 through the most recent observation available in the dataset.
+## Key results
 
-## Research Objectives
+*Results are from the run on December 25, 2026, with data up to November 2026.*
 
-This project aims to:
+### One month ahead
 
-1. Analyze historical monthly temperature patterns in Davao City.
-2. Examine the relationships between temperature, meteorological variables, and large-scale climate indices.
-3. Investigate Granger causality to determine whether past values of climate variables improve temperature prediction.
-4. Develop and compare univariate, multivariate, and deep learning forecasting models.
-5. Evaluate forecasting accuracy using statistical performance metrics.
-6. Generate monthly temperature forecasts for a 12-month horizon.
+Test window: April 2022 – March 2026 (48 months). RMSE in °C, lower is better.
 
-## Data Sources
+| Model | Type | Training | Cross-validation | Test | Fit |
+|---|---|---|---|---|---|
+| **SARIMA** | Univariate | 0.2865 | 0.2474 | **0.2611** | Balanced |
+| SARIMAX | Multivariate | 0.2829 | 0.2462 | 0.2632 | Balanced |
+| VECM | Multivariate | 0.2521 | 0.2371 | 0.2776 | Balanced |
+| LSTM (temperature only) | Univariate | 0.2712 | 0.2530 | 0.2868 | Balanced |
+| VAR | Multivariate | 0.2502 | 0.2408 | 0.2873 | Balanced |
+| AR(1) reference | Univariate | 0.2628 | 0.2516 | 0.2916 | Balanced |
+| LSTM | Multivariate | 0.2524 | 0.2437 | 0.3015 | Balanced |
+| Seasonal Naïve | Univariate | – | – | 0.3682 | – |
 
-- **NASA POWER:** Meteorological observations and derived climate variables.
-- **NOAA:** Large-scale climate indices associated with ocean-atmosphere variability.
+SARIMA is 29% more accurate than the Seasonal Naïve. Its lead over the VECM at one month is not statistically significant (p = 0.32).
 
-### Variables
+![Training, cross-validation and test error for each model, with LSTM learning curves](fit_check.png)
 
-| Variable | Description |
+### Twelve months ahead, by period
+
+Average RMSE over months 1–12, in °C.
+
+| Period | SARIMA | VECM | SARIMA + VECM |
+|---|---|---|---|
+| 2006–2010 | 0.2726 | **0.2607** | 0.2645 |
+| 2010–2014 | 0.2363 | **0.1866** | 0.2050 |
+| 2014–2018 | 0.3474 | **0.2818** | 0.2965 |
+| 2018–2022 | **0.3605** | 0.3898 | 0.3669 |
+| Test 2022–2026 | **0.2983** | 0.4055 | 0.3367 |
+| Average | 0.3030 | 0.3049 | **0.2939** |
+
+![Forecast error by horizon and by period](horizon_comparison.png)
+
+### Forecast: December 2026 – November 2027
+
+The final forecast is the average of SARIMA and VECM. It is above the historical mean in all 12 months, by **+0.64 °C** on average, with a peak of **29.00 °C in May 2027**.
+
+![Twelve-month temperature forecast](forecast_12month.png)
+
+## Findings
+
+- **The winner changes over time.** SARIMA adjusts to recent warm years. The VAR and VECM return toward a long-run average that is now too cold, by about 0.3 °C or more on the test window.
+- **Pressure and ENSO carry useful information.** They improved cross-validation error. Temperature responds to a pressure shock after about 3 months and to a Niño 3.4 shock after about 10 months.
+- **The LSTM is easy to misfit.** Of 24 settings, 8 overfit, 9 underfit and 7 were balanced. Even the best balanced version did not beat SARIMA.
+- **Davao is warming.** The trend rose by 0.49 °C over 42 years, about 0.12 °C per decade.
+
+## Conclusion
+
+Using more variables does not guarantee a better forecast. For this location, SARIMA is the best choice for one-month forecasts in recent years. For 12-month planning, the average of SARIMA and VECM is a safer choice, because neither model is best in every period. Above-normal temperature is likely through November 2027, but the exact size is uncertain.
+
+## Method
+
+| Component | Details |
 |---|---|
-| T2M | Temperature at 2 meters |
-| RH2M | Relative humidity at 2 meters |
-| PRECTOTCORR | Corrected precipitation |
-| PS | Surface pressure |
-| ALLSKY_SFC_SW_DWN | All-sky surface shortwave downward radiation |
-| NINO34 | Niño 3.4 climate index |
-| SOI | Southern Oscillation Index |
-| PDO | Pacific Decadal Oscillation |
-| DMI | Dipole Mode Index |
+| Target | Monthly mean air temperature at 2 m (`T2M`), Davao City (7.07°N, 125.61°E) |
+| Data | 515 months, January 1984 – November 2026 |
+| Cross-validation | Four expanding-window folds of 48 months, April 2006 – March 2022 |
+| Test | April 2022 – March 2026, plus April – November 2026 as a fresh check |
+| Overfit rule | Cross-validation to training error ratio more than 10% above that of AR(1) |
+| Underfit rule | Cross-validation error more than 2% above AR(1) |
+| Variable selection | A variable is kept only if it improves the average error and at least 3 of 4 folds (VAR, SARIMAX) |
+| Significance tests | Diebold-Mariano test; Newey-West errors for 12-month forecasts |
+| Structural analysis | ADF, KPSS, Johansen, Granger causality, impulse responses, variance decomposition |
 
-## Methodology
+### Selected models
 
-### 1. Data Preparation and Exploratory Analysis
+| Model | Settings |
+|---|---|
+| SARIMA | (1,1,1)(0,1,1)₁₂ |
+| SARIMAX | Same order, plus last month's wind speed and minimum temperature |
+| VAR | 3 lags: temperature, Niño 3.4, pressure, maximum temperature |
+| VECM | 3 lags, rank 2: temperature, pressure, Niño 3.4 |
+| LSTM | 8 hidden units, 6-month window, linear shortcut: temperature, pressure, Niño 3.4, SOI |
 
-The workflow includes data collection, date alignment, missing-value assessment, descriptive statistics, visualization, and time series exploration. Stationarity tests and differencing are used where appropriate to prepare the data for time series modeling.
+## Project files
 
-### 2. Univariate Forecasting
+| File | Content |
+|---|---|
+| `Davao_Time_Series_TM2.ipynb` | Main notebook with all outputs |
+| `davao_climate_data_merged.csv` | Merged monthly dataset, rewritten on every run |
+| `*.png` | Figures saved by the notebook |
+| `LICENSE` | MIT License |
 
-**Seasonal Autoregressive Integrated Moving Average (SARIMA)** models the historical temperature series using its temporal structure and seasonal patterns.
+## Running the notebook
 
-### 3. Multivariate Time Series Analysis
+Tested with Python 3.13 on a laptop CPU. A full run takes about 5 minutes and needs an internet connection.
 
-**Vector Autoregression (VAR)** and **Vector Error Correction Model (VECM)** are used to investigate dynamic relationships among temperature and climate variables.
+```bash
+git clone https://github.com/JohnAnalytics0315/Climate-Time-Series-Analysis.git
+cd Climate-Time-Series-Analysis
+pip install pandas numpy scipy matplotlib seaborn statsmodels scikit-learn joblib requests torch jupyterlab
+jupyter lab Davao_Time_Series_TM2.ipynb
+```
 
-The analysis includes:
+The notebook downloads live data. A later run will include newer months and revised index values, so its results can differ from the numbers above.
 
-- Lag-order selection using information criteria
-- Granger causality testing
-- Cointegration testing
-- Impulse response functions (IRF)
-- Forecast error variance decomposition (FEVD)
+## Data sources
 
-These methods examine temporal predictive relationships, long-run associations where supported by cointegration, and the modeled responses of variables to shocks.
-
-### 4. Deep Learning
-
-A **Long Short-Term Memory (LSTM)** neural network is used to learn temporal patterns from historical climate data and generate temperature forecasts.
-
-### 5. Forecast Evaluation
-
-The models are compared using forecasting error metrics, including Root Mean Squared Error (RMSE). A seasonal naive forecast provides a baseline for evaluating whether more complex models improve predictive accuracy.
-
-## Granger Causality Analysis
-
-Granger causality testing examines whether past values of a predictor provide additional information for forecasting temperature.
-
-The null hypothesis is:
-
-**H₀:** The predictor does not Granger-cause temperature.
-
-At the 5% significance level:
-
-- **Reject H₀:** Evidence that the predictor provides additional lagged predictive information under the specified test.
-- **Fail to reject H₀:** Insufficient evidence to establish additional lagged predictive information.
-
-Granger causality does not establish physical or experimental causation. Pairwise tests also do not control for every other variable in the climate system, so conditional multivariate testing and appropriate diagnostic checks are needed before drawing stronger conclusions.
-
-## Preliminary Forecasting Results
-
-The notebook reports the following RMSE values:
-
-| Model | RMSE (°C) |
-|---|---:|
-| SARIMA | 0.2638 |
-| VECM | 0.3313 |
-| Seasonal Naive | 0.3682 |
-| LSTM | 0.4042 |
-
-Lower RMSE represents better predictive accuracy on the evaluated data. In the reported comparison, SARIMA achieved the lowest RMSE, followed by VECM, the seasonal naive baseline, and LSTM.
-
-These results apply to the evaluation setup used in the notebook. A fair comparison requires consistent forecast periods, data splits, and preprocessing, with no leakage from future observations.
-
-## Technologies Used
-
-- Python
-- Jupyter Notebook
-- pandas and NumPy
-- Matplotlib and Seaborn
-- statsmodels
-- scikit-learn
-- TensorFlow/Keras
-- NASA POWER data services
-- NOAA climate data
-
-## Repository Contents
-
-- `Davao_Time_Series_TM2.ipynb` — Main notebook containing data preparation, exploratory analysis, statistical testing, model development, forecasting, and evaluation.
-
-## How to Run
-
-1. Clone this repository:
-
-   ```bash
-   git clone https://github.com/JohnAnalytics0315/Time-Series-Analysis.git
-   ```
-
-2. Navigate to the project directory:
-
-   ```bash
-   cd Time-Series-Analysis
-   ```
-
-3. Install the required Python packages:
-
-   ```bash
-   pip install pandas numpy matplotlib seaborn statsmodels scikit-learn tensorflow jupyter
-   ```
-
-4. Launch Jupyter Notebook:
-
-   ```bash
-   jupyter notebook
-   ```
-
-5. Open `Davao_Time_Series_TM2.ipynb` and run the cells in sequence.
-
-   If the notebook retrieves data from external services, an internet connection may be required. Review the notebook's data paths and date settings before running it.
+| Data | Source |
+|---|---|
+| Local weather | [NASA POWER](https://power.larc.nasa.gov/) monthly API |
+| Niño 3.4, SOI, PDO, DMI | [NOAA Physical Sciences Laboratory](https://psl.noaa.gov/) |
 
 ## Limitations
 
-- Climate data may contain missing observations and require careful preprocessing.
-- Results depend on the selected lag order, model specification, and forecast evaluation period.
-- Pairwise Granger causality tests do not establish independent predictive effects after controlling for all other variables.
-- Cointegration rank and model residual diagnostics require careful validation.
-- LSTM performance depends on the training configuration, sample size, and evaluation design.
-- Forecasts represent model-based estimates and are subject to uncertainty.
+- NASA POWER values are gridded estimates, not station measurements.
+- The test window was seen in earlier versions of the notebook. Settings were chosen by cross-validation only, and April – November 2026 is the only fresh check.
+- The final forecast model was chosen with the test window included, so its five-period average is not an independent score.
+- Niño 3.4 reached 2.89 in November 2026, the highest value in the dataset, so models that use it are extrapolating.
+- The Granger tests are pairwise. They do not control for the other variables, are not corrected for multiple testing, and do not prove physical causation.
+- The forecast has no intervals. Typical error over 12 months is about 0.3 °C.
 
-## Future Improvements
+This is a research and portfolio project, not an official forecast. Official forecasts in the Philippines come from PAGASA.
 
-- Apply conditional multivariate Granger causality tests.
-- Correct for multiple hypothesis testing.
-- Validate lag selection, cointegration rank, and residual assumptions.
-- Compare models using rolling-origin or expanding-window evaluation.
-- Add prediction intervals and forecast uncertainty analysis.
-- Test whether causality-based feature selection improves out-of-sample accuracy.
-- Reconcile the dataset's final observation date with the forecast horizon and update saved forecast tables.
+## License
+
+The code is released under the [MIT License](LICENSE). The data keep the terms of their original providers, listed above.
 
 ## Author
 
-**JohnAnalytics0315**
-
-GitHub: [JohnAnalytics0315](https://github.com/JohnAnalytics0315)
-
+**JohnAnalytics0315** – [GitHub profile](https://github.com/JohnAnalytics0315)
